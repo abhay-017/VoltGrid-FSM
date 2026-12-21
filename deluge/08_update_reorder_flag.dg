@@ -1,0 +1,3 @@
+// Spare_Parts_Inventory - On Success: keep Below_Reorder flag in step
+// Keep the low-stock flag in step with stock levels (used by the Inventory Alert Panel)
+input.Below_Reorder = ifnull(input.Stock_on_Hand,0) < ifnull(input.Reorder_Level,0);

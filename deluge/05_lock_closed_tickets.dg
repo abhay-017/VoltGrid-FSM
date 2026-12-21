@@ -1,0 +1,8 @@
+// Service_Tickets - On Validate (edit): Challenge 5 closed tickets are locked
+// A closed ticket is final: stops double stock deduction and duplicate invoices
+oldRecord = Service_Tickets[ID == input.ID];
+if(oldRecord.Job_Status == "Closed")
+{
+	alert "This ticket is already Closed and cannot be changed.";
+	cancel submit;
+}

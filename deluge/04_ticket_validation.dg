@@ -1,0 +1,75 @@
+// Service_Tickets - On Validate: technician check, Challenge 3 stock check, Challenge 5 closure rules
+// ---------- A. Technician must be qualified (server-side check) ----------
+if(input.Job_Status != "Open" && input.Assigned_Technician == null)
+{
+	alert "Please assign a technician before changing the status from Open.";
+	cancel submit;
+}
+cust = Customers[ID == input.Customer];
+asset = Installed_Assets[ID == input.Installed_Asset];
+if(asset.Customer != input.Customer)
+{
+	alert "The selected machine does not belong to this customer.";
+	cancel submit;
+}
+if(input.Assigned_Technician != null)
+{
+	tech = Technicians[ID == input.Assigned_Technician];
+	if(tech.Assigned_Zone != cust.Zone)
+	{
+		alert "This technician works in " + tech.Assigned_Zone + ", but the customer is in " + cust.Zone + ".";
+		cancel submit;
+	}
+	if(!tech.Skills.contains(asset.Asset_Type))
+	{
+		alert "This technician is not skilled for " + asset.Asset_Type + ".";
+		cancel submit;
+	}
+}
+// ---------- B. Parts stock check (no negative inventory) ----------
+qtyByPart = Map();
+for each  row in input.Parts_Used
+{
+	if(row.Part != null)
+	{
+		if(row.Quantity_Used == null || row.Quantity_Used <= 0)
+		{
+			alert "Quantity Used must be more than 0 for every part.";
+			cancel submit;
+		}
+		part = Spare_Parts_Inventory[ID == row.Part];
+		if(part.Compatible_Asset_Type != asset.Asset_Type)
+		{
+			alert part.Part_Name + " does not fit a " + asset.Asset_Type + ".";
+			cancel submit;
+		}
+		key = row.Part.toString();
+		already = ifnull(qtyByPart.get(key),0);
+		total = already + row.Quantity_Used;
+		qtyByPart.put(key,total);
+		if(total > part.Stock_on_Hand)
+		{
+			alert "Not enough stock for " + part.Part_Name + ". In stock: " + part.Stock_on_Hand + ", you entered: " + total + ".";
+			cancel submit;
+		}
+	}
+}
+// ---------- C. Closing rules (anti-fraud gatekeeping) ----------
+if(input.Job_Status == "Closed")
+{
+	if(input.Labor_Hours == null || input.Labor_Hours <= 0)
+	{
+		alert "Cannot close: Labor Hours must be more than 0.";
+		cancel submit;
+	}
+	if(input.Proof_of_Work_Photo == null || input.Proof_of_Work_Photo == "")
+	{
+		alert "Cannot close: please upload a Proof-of-Work Photo.";
+		cancel submit;
+	}
+	if(input.Customer_Digital_Signature == null || input.Customer_Digital_Signature == "")
+	{
+		alert "Cannot close: please capture the Customer's Digital Signature.";
+		cancel submit;
+	}
+}

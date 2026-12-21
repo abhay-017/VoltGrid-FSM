@@ -1,0 +1,23 @@
+// Schedule: Challenge 1 SLA escalation email to zone managers
+// Zone Manager emails (change each to the real manager's email address)
+zoneManagers = Map();
+zoneManagers.put("NCR",zoho.adminuserid);
+zoneManagers.put("Dehradun",zoho.adminuserid);
+zoneManagers.put("Chandigarh",zoho.adminuserid);
+zoneManagers.put("Jaipur",zoho.adminuserid);
+// Open tickets that will breach (or have breached) their SLA within 1 hour
+oneHourLater = zoho.currenttime.addHour(1);
+riskyTickets = Service_Tickets[Job_Status != "Closed" && SLA_Deadline <= oneHourLater && SLA_At_Risk == false];
+for each  t in riskyTickets
+{
+	t.SLA_At_Risk=true;
+	cust = Customers[ID == t.Customer];
+	managerEmail = ifnull(zoneManagers.get(cust.Zone),zoho.adminuserid);
+	sendmail
+	[
+		from :zoho.adminuserid
+		to :managerEmail
+		subject :"SLA Alert: Ticket " + t.Ticket_ID + " - " + cust.Company_Name
+		message :"Ticket " + t.Ticket_ID + " for " + cust.Company_Name + " (" + cust.Zone + ") is within 1 hour of its SLA deadline (" + t.SLA_Deadline + ") or has already passed it. Current status: " + t.Job_Status + ". Please act now."
+	]
+}

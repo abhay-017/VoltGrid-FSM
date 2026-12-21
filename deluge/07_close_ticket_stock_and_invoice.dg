@@ -1,0 +1,84 @@
+// Service_Tickets - On Success: Challenge 3 stock deduction + reorder alert, Challenge 4 contract billing
+// Runs only when a ticket is Closed, and only once per ticket
+if(input.Job_Status == "Closed" && Invoices[Service_Ticket == input.ID].count() == 0)
+{
+	// Warehouse Manager email for reorder alerts (change to the real email address)
+	warehouseEmail = zoho.adminuserid;
+	input.Closed_Timestamp = zoho.currenttime;
+	asset = Installed_Assets[ID == input.Installed_Asset];
+	ticketDate = input.Reported_Timestamp.toDate();
+	// ---------- 1. Which contract applies? ----------
+	contract = "Out-of-Contract";
+	if(ticketDate <= asset.Warranty_Expiry_Date)
+	{
+		contract = "Warranty";
+	}
+	else if(asset.AMC_Status == "Active")
+	{
+		contract = "AMC";
+	}
+	// ---------- 2. Parts: deduct stock, add up price and cost ----------
+	partsFullPrice = 0.0;
+	partsCost = 0.0;
+	for each  row in input.Parts_Used
+	{
+		if(row.Part != null)
+		{
+			part = Spare_Parts_Inventory[ID == row.Part];
+			partsFullPrice = partsFullPrice + row.Quantity_Used * part.Unit_Selling_Price;
+			partsCost = partsCost + row.Quantity_Used * part.Unit_Cost_Price;
+			newStock = part.Stock_on_Hand - row.Quantity_Used;
+			part.Stock_on_Hand=newStock;
+			part.Below_Reorder=newStock < part.Reorder_Level;
+			if(newStock < part.Reorder_Level)
+			{
+				sendmail
+				[
+					from :zoho.adminuserid
+					to :warehouseEmail
+					subject :"Reorder Alert: " + part.Part_SKU + " - " + part.Part_Name
+					message :part.Part_Name + " (" + part.Part_SKU + ") is low. Stock on hand: " + newStock + ". Reorder level: " + part.Reorder_Level + ". Please raise a purchase order."
+				]
+			}
+		}
+	}
+	// ---------- 3. Contract-aware pricing ----------
+	hours = ifnull(input.Labor_Hours,0);
+	if(contract == "Warranty")
+	{
+		partsTotal = 0.0;
+		laborTotal = 0.0;
+		callout = 0.0;
+		discount = partsFullPrice + hours * 800 + 1500;
+	}
+	else if(contract == "AMC")
+	{
+		partsTotal = partsFullPrice * 0.8;
+		laborTotal = 0.0;
+		callout = 0.0;
+		discount = partsFullPrice * 0.2 + hours * 800 + 1500;
+	}
+	else
+	{
+		partsTotal = partsFullPrice;
+		laborTotal = hours * 800;
+		callout = 1500.0;
+		discount = 0.0;
+	}
+	finalAmount = partsTotal + laborTotal + callout;
+	// ---------- 4. Create the invoice automatically ----------
+	newInvoice = insert into Invoices
+	[
+		Added_User=zoho.loginuser
+		Service_Ticket=input.ID
+		Customer=input.Customer
+		Contract_Applied=contract
+		Parts_Total=partsTotal
+		Parts_Cost=partsCost
+		Parts_Margin=partsTotal - partsCost
+		Labor_Total=laborTotal
+		Callout_Fee=callout
+		Discount=discount
+		Final_Payable_Amount=finalAmount
+	];
+}

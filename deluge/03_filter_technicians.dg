@@ -1,0 +1,35 @@
+// Service_Tickets - On user input of Installed Asset: Challenge 2 filtered dispatch (zone + skill + available)
+keepTech = input.Assigned_Technician;
+keepOk = false;
+clear Assigned_Technician;
+if(input.Customer != null && input.Installed_Asset != null)
+{
+	cust = Customers[ID == input.Customer];
+	asset = Installed_Assets[ID == input.Installed_Asset];
+	techList = Technicians[Assigned_Zone == cust.Zone && Current_Status == "Available"];
+	for each  t in techList
+	{
+		if(t.Skills.contains(asset.Asset_Type))
+		{
+			input.Assigned_Technician:ui.add(t.ID);
+			if(keepTech != null && t.ID == keepTech)
+			{
+				keepOk = true;
+			}
+		}
+	}
+	// When editing, keep the technician already on the job if they still match zone and skill
+	if(keepTech != null && keepOk == false)
+	{
+		kt = Technicians[ID == keepTech];
+		if(kt.Assigned_Zone == cust.Zone && kt.Skills.contains(asset.Asset_Type))
+		{
+			input.Assigned_Technician:ui.add(kt.ID);
+			keepOk = true;
+		}
+	}
+}
+if(keepOk)
+{
+	input.Assigned_Technician = keepTech;
+}

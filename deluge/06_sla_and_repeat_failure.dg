@@ -1,0 +1,40 @@
+// Service_Tickets - On Success (add): Challenge 1 SLA deadline + Challenge 6 repeat-failure flag
+// Notification email for the Operations Head (change to the real email address)
+opsHeadEmail = zoho.adminuserid;
+// ---------- Challenge 1: SLA deadline from Tier + Priority ----------
+cust = Customers[ID == input.Customer];
+slaHours = 24;
+if(input.Issue_Priority == "Critical")
+{
+	if(cust.Tier == "Platinum")
+	{
+		slaHours = 4;
+	}
+	else if(cust.Tier == "Gold")
+	{
+		slaHours = 8;
+	}
+}
+reported = ifnull(input.Reported_Timestamp,zoho.currenttime);
+input.Reported_Timestamp = reported;
+input.SLA_Deadline = reported.addHour(slaHours);
+// ---------- Challenge 6: Repeat failure (same machine closed in last 15 days) ----------
+cutoff = zoho.currenttime.subDay(15);
+oldTickets = Service_Tickets[Installed_Asset == input.Installed_Asset && Job_Status == "Closed" && Closed_Timestamp >= cutoff];
+if(oldTickets.count() > 0)
+{
+	input.Repeat_Failure = true;
+	// mark the earlier ticket(s): that fix did not last (used for FTFR %)
+	for each  old in oldTickets
+	{
+		old.Fix_Failed=true;
+	}
+	asset = Installed_Assets[ID == input.Installed_Asset];
+	sendmail
+	[
+		from :zoho.adminuserid
+		to :opsHeadEmail
+		subject :"Repeat Failure: " + asset.Serial_Number + " (" + cust.Company_Name + ")"
+		message :"New ticket " + input.Ticket_ID + " was raised for machine " + asset.Serial_Number + " at " + cust.Company_Name + ". This machine was repaired and closed within the last 15 days. Please review the earlier fix."
+	]
+}

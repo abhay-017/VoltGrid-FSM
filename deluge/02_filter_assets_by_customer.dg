@@ -1,0 +1,8 @@
+// Service_Tickets - On user input of Customer: show only that customer's assets
+clear Installed_Asset;
+clear Assigned_Technician;
+if(input.Customer != null)
+{
+	assetIds = Installed_Assets[Customer == input.Customer].ID.getAll();
+	input.Installed_Asset:ui.add(assetIds);
+}

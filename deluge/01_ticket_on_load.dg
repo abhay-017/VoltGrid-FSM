@@ -1,0 +1,28 @@
+// Service_Tickets - On Load (add/edit): defaults, locked fields, keep asset when editing
+if(input.Reported_Timestamp == null)
+{
+	input.Reported_Timestamp = zoho.currenttime;
+}
+if(input.Job_Status == null || input.Job_Status == "")
+{
+	input.Job_Status = "Open";
+}
+// System-filled fields: users must not type these
+disable SLA_Deadline;
+disable Reported_Timestamp;
+disable Repeat_Failure;
+hide Fix_Failed;
+hide SLA_At_Risk;
+hide Closed_Timestamp;
+// Keep the asset list filtered to the selected customer when editing
+if(input.Customer != null)
+{
+	keepAsset = input.Installed_Asset;
+	clear Installed_Asset;
+	input.Installed_Asset:ui.add(Installed_Assets[Customer == input.Customer].ID.getAll());
+	// When editing, put the saved asset back after filtering the list
+	if(keepAsset != null)
+	{
+		input.Installed_Asset = keepAsset;
+	}
+}
